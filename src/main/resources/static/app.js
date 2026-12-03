@@ -372,21 +372,27 @@
       storage = null;
     }
 
+    // The toggle is optional: a page without it (e.g. a stale cached index.html) still
+    // gets the stored theme and must never stop the data from loading.
     function applyTheme(theme) {
       state.theme = theme;
       document.documentElement.setAttribute('data-theme', theme);
-      var label = nextTheme(theme) === 'dark' ? 'Dark theme' : 'Light theme';
-      els.themeToggle.textContent = label;
-      els.themeToggle.setAttribute('aria-label', 'Switch to ' + label.toLowerCase());
+      if (els.themeToggle) {
+        var label = nextTheme(theme) === 'dark' ? 'Dark theme' : 'Light theme';
+        els.themeToggle.textContent = label;
+        els.themeToggle.setAttribute('aria-label', 'Switch to ' + label.toLowerCase());
+      }
     }
 
     applyTheme(readStoredTheme(storage));
 
-    els.themeToggle.addEventListener('click', function () {
-      var theme = nextTheme(state.theme);
-      applyTheme(theme);
-      saveTheme(storage, theme);
-    });
+    if (els.themeToggle) {
+      els.themeToggle.addEventListener('click', function () {
+        var theme = nextTheme(state.theme);
+        applyTheme(theme);
+        saveTheme(storage, theme);
+      });
+    }
 
     els.form.addEventListener('submit', function (event) {
       event.preventDefault();

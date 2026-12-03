@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { loadApp, APP_PATH } = require('./setup/loadApp');
+const { loadApp, APP_PATH, readIndexHtml, createFakeApi, requireApp } = require('./setup/loadApp');
 
 const CSS_PATH = path.join(path.dirname(APP_PATH), 'style.css');
 
@@ -55,5 +55,24 @@ describe('theme toggle (TODO-231)', () => {
 
     ({ document } = await loadApp({ storedTheme: 'purple' }));
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+  });
+
+  test('a page without the toggle (stale cached index.html) still loads the dashboard', async () => {
+    const body = readIndexHtml().match(/<body>([\s\S]*)<\/body>/)[1]
+      .replace(/<script[^>]*><\/script>/g, '')
+      .replace(/<button id="theme-toggle"[^>]*>[^<]*<\/button>/, '');
+    document.body.innerHTML = body;
+    document.documentElement.removeAttribute('data-theme');
+    window.localStorage.clear();
+    window.localStorage.setItem('ops-theme', 'dark');
+    expect(document.getElementById('theme-toggle')).toBeNull();
+
+    const api = createFakeApi();
+    const app = requireApp().initApp(document, api.fetchImpl);
+    await app.ready;
+
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(document.querySelector('#kpi-on-time .kpi-value').textContent).toBe('93.7%');
+    expect(document.getElementById('status-line').textContent).toBe('');
   });
 });
