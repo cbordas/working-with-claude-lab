@@ -15,7 +15,7 @@
   var SVG_NS = 'http://www.w3.org/2000/svg';
   var THEME_KEY = 'ops-theme';
   var THEMES = ['light', 'dark'];
-  var DEFAULT_THEME = 'light';
+  var FALLBACK_THEME = 'dark';
 
   // ---------- API client ----------
 
@@ -112,14 +112,37 @@
     return theme === 'light' ? 'dark' : 'light';
   }
 
-  /** The saved theme, or the default when nothing valid is stored or storage is unavailable. */
+  /** The saved theme, or null when nothing valid is stored or storage is unavailable. */
   function readStoredTheme(storage) {
     try {
       var saved = storage && storage.getItem(THEME_KEY);
-      return THEMES.indexOf(saved) >= 0 ? saved : DEFAULT_THEME;
+      return THEMES.indexOf(saved) >= 0 ? saved : null;
     } catch (e) {
-      return DEFAULT_THEME;
+      return null;
     }
+  }
+
+  /** The operating system's light/dark setting, or null when the browser reports none. */
+  function systemTheme(win) {
+    try {
+      if (!win || typeof win.matchMedia !== 'function') {
+        return null;
+      }
+      if (win.matchMedia('(prefers-color-scheme: dark)').matches) {
+        return 'dark';
+      }
+      if (win.matchMedia('(prefers-color-scheme: light)').matches) {
+        return 'light';
+      }
+    } catch (e) {
+      // Treat a broken matchMedia like no preference.
+    }
+    return null;
+  }
+
+  /** Saved choice first, then the operating system, then dark (AC-4). */
+  function initialTheme(storage, win) {
+    return readStoredTheme(storage) || systemTheme(win) || FALLBACK_THEME;
   }
 
   function saveTheme(storage, theme) {
@@ -168,7 +191,7 @@
       vendors: [],
       error: null,
       vendorsError: null,
-      theme: DEFAULT_THEME
+      theme: FALLBACK_THEME
     };
 
     function svgEl(name, attrs, text) {
@@ -365,9 +388,10 @@
       return load(range.from, range.to);
     }
 
+    var win = document.defaultView;
     var storage = null;
     try {
-      storage = document.defaultView ? document.defaultView.localStorage : null;
+      storage = win ? win.localStorage : null;
     } catch (e) {
       storage = null;
     }
@@ -384,7 +408,27 @@
       }
     }
 
-    applyTheme(readStoredTheme(storage));
+    applyTheme(initialTheme(storage, win));
+
+    // While nothing is saved, follow the operating system live (e.g. automatic dark
+    // mode at dusk). Once the user has clicked the toggle, their choice wins.
+    try {
+      if (win && typeof win.matchMedia === 'function') {
+        var darkQuery = win.matchMedia('(prefers-color-scheme: dark)');
+        var onSystemChange = function () {
+          if (!readStoredTheme(storage)) {
+            applyTheme(systemTheme(win) || FALLBACK_THEME);
+          }
+        };
+        if (typeof darkQuery.addEventListener === 'function') {
+          darkQuery.addEventListener('change', onSystemChange);
+        } else if (typeof darkQuery.addListener === 'function') {
+          darkQuery.addListener(onSystemChange);
+        }
+      }
+    } catch (e) {
+      // No live updates; the theme chosen at load still applies.
+    }
 
     if (els.themeToggle) {
       els.themeToggle.addEventListener('click', function () {
@@ -435,7 +479,9 @@
     applyPreset: applyPreset,
     daysUntil: daysUntil,
     nextTheme: nextTheme,
-    readStoredTheme: readStoredTheme
+    readStoredTheme: readStoredTheme,
+    systemTheme: systemTheme,
+    initialTheme: initialTheme
   };
 
   if (typeof module !== 'undefined') {

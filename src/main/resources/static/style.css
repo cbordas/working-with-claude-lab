@@ -1,38 +1,14 @@
 /*
  * Marlowe & Finch operations dashboard.
  * Every colour is a CSS variable defined per theme below. The theme is chosen by the
- * data-theme attribute on <html> ("light" or "dark"), set by app.js (TODO-231).
+ * data-theme attribute on <html> ("light" or "dark"), set by app.js (TODO-231):
+ * saved choice, else the operating system setting, else dark. Dark is also the CSS
+ * fallback when the attribute is missing. The light block comes second so it wins
+ * over :root at equal specificity.
  * The SVG charts are coloured by class, so they follow the theme too.
  */
 
 :root,
-[data-theme="light"] {
-  color-scheme: light;
-  --bg: #f3f1ec;
-  --surface: #ffffff;
-  --surface-hover: #f8f6f1;
-  --text: #1f2a37;
-  --text-soft: #4b5563;
-  --muted: #6b7280;
-  --border: #e3ddd1;
-  --border-strong: #d9d3c7;
-  --row-border: #ece7dd;
-  --input-border: #c9c2b4;
-  --brand: #4a2c19;
-  --brand-hover: #613a22;
-  --on-brand: #ffffff;
-  --preset-active-bg: #e8dfd2;
-  --preset-active-border: #a98467;
-  --error: #9f1239;
-  --warn: #c2410c;
-  --warn-bg: #fff4ec;
-  --warn-text: #9a3412;
-  --chart-bar: #2f6f73;
-  --chart-bar-warn: #c2410c;
-  --chart-label: #374151;
-  --chart-value: #6b7280;
-}
-
 [data-theme="dark"] {
   color-scheme: dark;
   --bg: #14171c;
@@ -58,6 +34,33 @@
   --chart-bar-warn: #fb923c;
   --chart-label: #d1d5db;
   --chart-value: #9aa3af;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f1ec;
+  --surface: #ffffff;
+  --surface-hover: #f8f6f1;
+  --text: #1f2a37;
+  --text-soft: #4b5563;
+  --muted: #6b7280;
+  --border: #e3ddd1;
+  --border-strong: #d9d3c7;
+  --row-border: #ece7dd;
+  --input-border: #c9c2b4;
+  --brand: #4a2c19;
+  --brand-hover: #613a22;
+  --on-brand: #ffffff;
+  --preset-active-bg: #e8dfd2;
+  --preset-active-border: #a98467;
+  --error: #9f1239;
+  --warn: #c2410c;
+  --warn-bg: #fff4ec;
+  --warn-text: #9a3412;
+  --chart-bar: #2f6f73;
+  --chart-bar-warn: #c2410c;
+  --chart-label: #374151;
+  --chart-value: #6b7280;
 }
 
 * {

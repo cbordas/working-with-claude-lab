@@ -6,7 +6,7 @@ const CSS_PATH = path.join(path.dirname(APP_PATH), 'style.css');
 
 describe('theme toggle (TODO-231)', () => {
   test('AC-1: the header toggle switches between light and dark and names the theme you will get', async () => {
-    const { document } = await loadApp();
+    const { document } = await loadApp({ prefersColorScheme: 'light' });
     const html = document.documentElement;
     const toggle = document.getElementById('theme-toggle');
 
@@ -44,16 +44,16 @@ describe('theme toggle (TODO-231)', () => {
     expect(js).not.toMatch(/#[0-9a-fA-F]{3,6}\b|rgba?\(|hsla?\(/);
   });
 
-  test('AC-3: the choice is saved to localStorage and restored on load; bad values fall back to light', async () => {
-    let { document } = await loadApp();
+  test('AC-3: the choice is saved to localStorage and restored on load; bad values fall back to the system theme', async () => {
+    let { document } = await loadApp({ prefersColorScheme: 'light' });
     document.getElementById('theme-toggle').click();
     expect(window.localStorage.getItem('ops-theme')).toBe('dark');
 
-    ({ document } = await loadApp({ storedTheme: 'dark' }));
+    ({ document } = await loadApp({ storedTheme: 'dark', prefersColorScheme: 'light' }));
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
     expect(document.getElementById('theme-toggle').textContent).toMatch(/light/i);
 
-    ({ document } = await loadApp({ storedTheme: 'purple' }));
+    ({ document } = await loadApp({ storedTheme: 'purple', prefersColorScheme: 'light' }));
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
   });
 
@@ -65,6 +65,7 @@ describe('theme toggle (TODO-231)', () => {
     document.documentElement.removeAttribute('data-theme');
     window.localStorage.clear();
     window.localStorage.setItem('ops-theme', 'dark');
+    delete window.matchMedia;
     expect(document.getElementById('theme-toggle')).toBeNull();
 
     const api = createFakeApi();
@@ -74,5 +75,56 @@ describe('theme toggle (TODO-231)', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
     expect(document.querySelector('#kpi-on-time .kpi-value').textContent).toBe('93.7%');
     expect(document.getElementById('status-line').textContent).toBe('');
+  });
+});
+
+describe('AC-4: with nothing saved the theme follows the operating system, dark when it says nothing', () => {
+  const theme = (document) => document.documentElement.getAttribute('data-theme');
+
+  test('system in dark mode opens dark', async () => {
+    const { document } = await loadApp({ prefersColorScheme: 'dark' });
+    expect(theme(document)).toBe('dark');
+    expect(document.getElementById('theme-toggle').textContent).toMatch(/light/i);
+  });
+
+  test('system in light mode opens light', async () => {
+    const { document } = await loadApp({ prefersColorScheme: 'light' });
+    expect(theme(document)).toBe('light');
+    expect(document.getElementById('theme-toggle').textContent).toMatch(/dark/i);
+  });
+
+  test('no system preference, or no matchMedia at all, opens dark', async () => {
+    let { document } = await loadApp({ prefersColorScheme: null });
+    expect(theme(document)).toBe('dark');
+    ({ document } = await loadApp({ prefersColorScheme: 'none' }));
+    expect(theme(document)).toBe('dark');
+  });
+
+  test('a saved choice beats the system setting', async () => {
+    let { document } = await loadApp({ storedTheme: 'light', prefersColorScheme: 'dark' });
+    expect(theme(document)).toBe('light');
+    ({ document } = await loadApp({ storedTheme: 'dark', prefersColorScheme: 'light' }));
+    expect(theme(document)).toBe('dark');
+  });
+
+  test('an invalid saved value follows the system setting', async () => {
+    const { document } = await loadApp({ storedTheme: 'purple', prefersColorScheme: 'dark' });
+    expect(theme(document)).toBe('dark');
+  });
+
+  test('with nothing saved a live system change is followed; after a click it is ignored', async () => {
+    const { document, system } = await loadApp({ prefersColorScheme: 'light' });
+    expect(theme(document)).toBe('light');
+
+    system.setScheme('dark');
+    expect(theme(document)).toBe('dark');
+    system.setScheme('light');
+    expect(theme(document)).toBe('light');
+
+    document.getElementById('theme-toggle').click();
+    expect(theme(document)).toBe('dark');
+    system.setScheme('light');
+    expect(theme(document)).toBe('dark');
+    expect(window.localStorage.getItem('ops-theme')).toBe('dark');
   });
 });
