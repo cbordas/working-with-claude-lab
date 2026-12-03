@@ -27,6 +27,12 @@ and label colours of the two SVG charts.
   in the dark theme.
 - **AC-3** The choice is persisted in `localStorage` and restored on load, so a
   refresh keeps the theme the user picked.
+- **AC-4** (added after planning, answers the open question) With nothing valid
+  saved, the theme follows the operating system setting (`prefers-color-scheme`):
+  dark gives dark, light gives light. When the browser reports no preference, or has
+  no `matchMedia`, the theme is dark. A saved choice always wins over the system.
+  While nothing is saved, a live change of the system setting is followed; after the
+  user clicks the toggle, system changes are ignored.
 
 Fences:
 
@@ -36,7 +42,8 @@ Fences:
 
 ## Open questions
 
-- Default theme when nothing is stored: light, dark, or follow the OS setting?
+- ~~Default theme when nothing is stored: light, dark, or follow the OS setting?~~
+  Decided: follow the OS setting, dark when there is none (see AC-4).
 
 ## Definition of done
 

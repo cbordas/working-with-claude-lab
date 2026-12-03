@@ -26,6 +26,7 @@ const REGISTERED_IDS = [
   'preset-7',
   'preset-30',
   'preset-90',
+  'theme-toggle',
   'status-line',
   'kpis',
   'kpi-on-time',
@@ -155,14 +156,60 @@ function createFakeApi(overrides) {
 }
 
 /**
+ * Fake operating-system colour preference, installed as window.matchMedia.
+ * `scheme` is 'dark', 'light', null (browser reports no preference) or 'none'
+ * (no matchMedia at all, as in plain jsdom). Returns a controller whose
+ * setScheme(next) changes the preference and fires 'change' like a real browser.
+ */
+function installSystemTheme(scheme) {
+  const listeners = [];
+  let current = scheme;
+  if (scheme === 'none') {
+    delete window.matchMedia;
+    return { setScheme() { throw new Error('no matchMedia installed'); } };
+  }
+  window.matchMedia = function (query) {
+    const wanted = (query.match(/prefers-color-scheme:\s*(dark|light)/) || [])[1];
+    const mql = {
+      media: query,
+      get matches() { return Boolean(wanted) && current === wanted; },
+      addEventListener(type, fn) { if (type === 'change') listeners.push({ mql, fn }); },
+      removeEventListener() {},
+      addListener(fn) { listeners.push({ mql, fn }); },
+      removeListener() {}
+    };
+    return mql;
+  };
+  return {
+    setScheme(next) {
+      current = next;
+      listeners.forEach(({ mql, fn }) => fn({ matches: mql.matches, media: mql.media }));
+    }
+  };
+}
+
+/**
  * Load the page and start the app against a fake API. `overrides` replaces any of the
- * fixtures by name (health, kpis, onTime, late, ticketsByCategory, vendors, failing).
- * Returns { app, api, document, module } once the initial load has finished.
+ * fixtures by name (health, kpis, onTime, late, ticketsByCategory, vendors, failing);
+ * `storedTheme` preloads localStorage['ops-theme'] before the app starts;
+ * `prefersColorScheme` ('dark', 'light', null or 'none', default 'none') fakes the
+ * operating-system setting (see installSystemTheme).
+ * Returns { app, api, document, module, system } once the initial load has finished.
  */
 async function loadApp(overrides) {
   const html = readIndexHtml();
   const bodyMatch = html.match(/<body>([\s\S]*)<\/body>/);
   document.body.innerHTML = bodyMatch[1].replace(/<script[^>]*><\/script>/g, '');
+
+  // Each load starts from a clean theme: nothing stored, no data-theme on <html>.
+  document.documentElement.removeAttribute('data-theme');
+  window.localStorage.clear();
+  if (overrides && overrides.storedTheme !== undefined) {
+    window.localStorage.setItem('ops-theme', overrides.storedTheme);
+  }
+  const system = installSystemTheme(
+    overrides && overrides.prefersColorScheme !== undefined ? overrides.prefersColorScheme : 'none'
+  );
 
   const api = createFakeApi(overrides);
   global.fetch = api.fetchImpl;
@@ -171,7 +218,7 @@ async function loadApp(overrides) {
   const mod = require(APP_PATH);
   const app = mod.initApp(document, api.fetchImpl);
   await app.ready;
-  return { app, api, document, module: mod };
+  return { app, api, document, module: mod, system };
 }
 
 function requireApp() {
@@ -186,6 +233,7 @@ module.exports = {
   loadApp,
   requireApp,
   createFakeApi,
+  installSystemTheme,
   readIndexHtml,
   extractIds,
   APP_PATH,

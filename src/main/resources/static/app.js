@@ -13,6 +13,9 @@
   var DEFAULT_PRESET_DAYS = 30;
   var LATE_LIMIT = 20;
   var SVG_NS = 'http://www.w3.org/2000/svg';
+  var THEME_KEY = 'ops-theme';
+  var THEMES = ['light', 'dark'];
+  var FALLBACK_THEME = 'dark';
 
   // ---------- API client ----------
 
@@ -102,12 +105,63 @@
     return Math.round((parseIso(iso) - parseIso(today)) / 86400000);
   }
 
+  // ---------- Theme (colours live in style.css, never here) ----------
+
+  /** The other theme: light gives dark, anything else gives light. */
+  function nextTheme(theme) {
+    return theme === 'light' ? 'dark' : 'light';
+  }
+
+  /** The saved theme, or null when nothing valid is stored or storage is unavailable. */
+  function readStoredTheme(storage) {
+    try {
+      var saved = storage && storage.getItem(THEME_KEY);
+      return THEMES.indexOf(saved) >= 0 ? saved : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /** The operating system's light/dark setting, or null when the browser reports none. */
+  function systemTheme(win) {
+    try {
+      if (!win || typeof win.matchMedia !== 'function') {
+        return null;
+      }
+      if (win.matchMedia('(prefers-color-scheme: dark)').matches) {
+        return 'dark';
+      }
+      if (win.matchMedia('(prefers-color-scheme: light)').matches) {
+        return 'light';
+      }
+    } catch (e) {
+      // Treat a broken matchMedia like no preference.
+    }
+    return null;
+  }
+
+  /** Saved choice first, then the operating system, then dark (AC-4). */
+  function initialTheme(storage, win) {
+    return readStoredTheme(storage) || systemTheme(win) || FALLBACK_THEME;
+  }
+
+  function saveTheme(storage, theme) {
+    try {
+      if (storage) {
+        storage.setItem(THEME_KEY, theme);
+      }
+    } catch (e) {
+      // Storage blocked (private mode, policy): the toggle still works for this page view.
+    }
+  }
+
   // ---------- App ----------
 
   function initApp(document, fetchImpl) {
     var api = createApi(fetchImpl);
 
     var els = {
+      themeToggle: document.getElementById('theme-toggle'),
       status: document.getElementById('status-line'),
       form: document.getElementById('range-form'),
       from: document.getElementById('range-from'),
@@ -136,7 +190,8 @@
       tickets: [],
       vendors: [],
       error: null,
-      vendorsError: null
+      vendorsError: null,
+      theme: FALLBACK_THEME
     };
 
     function svgEl(name, attrs, text) {
@@ -333,6 +388,56 @@
       return load(range.from, range.to);
     }
 
+    var win = document.defaultView;
+    var storage = null;
+    try {
+      storage = win ? win.localStorage : null;
+    } catch (e) {
+      storage = null;
+    }
+
+    // The toggle is optional: a page without it (e.g. a stale cached index.html) still
+    // gets the stored theme and must never stop the data from loading.
+    function applyTheme(theme) {
+      state.theme = theme;
+      document.documentElement.setAttribute('data-theme', theme);
+      if (els.themeToggle) {
+        var label = nextTheme(theme) === 'dark' ? 'Dark theme' : 'Light theme';
+        els.themeToggle.textContent = label;
+        els.themeToggle.setAttribute('aria-label', 'Switch to ' + label.toLowerCase());
+      }
+    }
+
+    applyTheme(initialTheme(storage, win));
+
+    // While nothing is saved, follow the operating system live (e.g. automatic dark
+    // mode at dusk). Once the user has clicked the toggle, their choice wins.
+    try {
+      if (win && typeof win.matchMedia === 'function') {
+        var darkQuery = win.matchMedia('(prefers-color-scheme: dark)');
+        var onSystemChange = function () {
+          if (!readStoredTheme(storage)) {
+            applyTheme(systemTheme(win) || FALLBACK_THEME);
+          }
+        };
+        if (typeof darkQuery.addEventListener === 'function') {
+          darkQuery.addEventListener('change', onSystemChange);
+        } else if (typeof darkQuery.addListener === 'function') {
+          darkQuery.addListener(onSystemChange);
+        }
+      }
+    } catch (e) {
+      // No live updates; the theme chosen at load still applies.
+    }
+
+    if (els.themeToggle) {
+      els.themeToggle.addEventListener('click', function () {
+        var theme = nextTheme(state.theme);
+        applyTheme(theme);
+        saveTheme(storage, theme);
+      });
+    }
+
     els.form.addEventListener('submit', function (event) {
       event.preventDefault();
       state.preset = null;
@@ -372,7 +477,11 @@
     formatMoney: formatMoney,
     barWidths: barWidths,
     applyPreset: applyPreset,
-    daysUntil: daysUntil
+    daysUntil: daysUntil,
+    nextTheme: nextTheme,
+    readStoredTheme: readStoredTheme,
+    systemTheme: systemTheme,
+    initialTheme: initialTheme
   };
 
   if (typeof module !== 'undefined') {
