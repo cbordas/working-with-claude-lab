@@ -26,6 +26,7 @@ const REGISTERED_IDS = [
   'preset-7',
   'preset-30',
   'preset-90',
+  'theme-toggle',
   'status-line',
   'kpis',
   'kpi-on-time',
@@ -156,13 +157,21 @@ function createFakeApi(overrides) {
 
 /**
  * Load the page and start the app against a fake API. `overrides` replaces any of the
- * fixtures by name (health, kpis, onTime, late, ticketsByCategory, vendors, failing).
+ * fixtures by name (health, kpis, onTime, late, ticketsByCategory, vendors, failing);
+ * `storedTheme` preloads localStorage['ops-theme'] before the app starts.
  * Returns { app, api, document, module } once the initial load has finished.
  */
 async function loadApp(overrides) {
   const html = readIndexHtml();
   const bodyMatch = html.match(/<body>([\s\S]*)<\/body>/);
   document.body.innerHTML = bodyMatch[1].replace(/<script[^>]*><\/script>/g, '');
+
+  // Each load starts from a clean theme: nothing stored, no data-theme on <html>.
+  document.documentElement.removeAttribute('data-theme');
+  window.localStorage.clear();
+  if (overrides && overrides.storedTheme !== undefined) {
+    window.localStorage.setItem('ops-theme', overrides.storedTheme);
+  }
 
   const api = createFakeApi(overrides);
   global.fetch = api.fetchImpl;

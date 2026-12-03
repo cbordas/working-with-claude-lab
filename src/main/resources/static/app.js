@@ -13,6 +13,9 @@
   var DEFAULT_PRESET_DAYS = 30;
   var LATE_LIMIT = 20;
   var SVG_NS = 'http://www.w3.org/2000/svg';
+  var THEME_KEY = 'ops-theme';
+  var THEMES = ['light', 'dark'];
+  var DEFAULT_THEME = 'light';
 
   // ---------- API client ----------
 
@@ -102,12 +105,40 @@
     return Math.round((parseIso(iso) - parseIso(today)) / 86400000);
   }
 
+  // ---------- Theme (colours live in style.css, never here) ----------
+
+  /** The other theme: light gives dark, anything else gives light. */
+  function nextTheme(theme) {
+    return theme === 'light' ? 'dark' : 'light';
+  }
+
+  /** The saved theme, or the default when nothing valid is stored or storage is unavailable. */
+  function readStoredTheme(storage) {
+    try {
+      var saved = storage && storage.getItem(THEME_KEY);
+      return THEMES.indexOf(saved) >= 0 ? saved : DEFAULT_THEME;
+    } catch (e) {
+      return DEFAULT_THEME;
+    }
+  }
+
+  function saveTheme(storage, theme) {
+    try {
+      if (storage) {
+        storage.setItem(THEME_KEY, theme);
+      }
+    } catch (e) {
+      // Storage blocked (private mode, policy): the toggle still works for this page view.
+    }
+  }
+
   // ---------- App ----------
 
   function initApp(document, fetchImpl) {
     var api = createApi(fetchImpl);
 
     var els = {
+      themeToggle: document.getElementById('theme-toggle'),
       status: document.getElementById('status-line'),
       form: document.getElementById('range-form'),
       from: document.getElementById('range-from'),
@@ -136,7 +167,8 @@
       tickets: [],
       vendors: [],
       error: null,
-      vendorsError: null
+      vendorsError: null,
+      theme: DEFAULT_THEME
     };
 
     function svgEl(name, attrs, text) {
@@ -333,6 +365,29 @@
       return load(range.from, range.to);
     }
 
+    var storage = null;
+    try {
+      storage = document.defaultView ? document.defaultView.localStorage : null;
+    } catch (e) {
+      storage = null;
+    }
+
+    function applyTheme(theme) {
+      state.theme = theme;
+      document.documentElement.setAttribute('data-theme', theme);
+      var label = nextTheme(theme) === 'dark' ? 'Dark theme' : 'Light theme';
+      els.themeToggle.textContent = label;
+      els.themeToggle.setAttribute('aria-label', 'Switch to ' + label.toLowerCase());
+    }
+
+    applyTheme(readStoredTheme(storage));
+
+    els.themeToggle.addEventListener('click', function () {
+      var theme = nextTheme(state.theme);
+      applyTheme(theme);
+      saveTheme(storage, theme);
+    });
+
     els.form.addEventListener('submit', function (event) {
       event.preventDefault();
       state.preset = null;
@@ -372,7 +427,9 @@
     formatMoney: formatMoney,
     barWidths: barWidths,
     applyPreset: applyPreset,
-    daysUntil: daysUntil
+    daysUntil: daysUntil,
+    nextTheme: nextTheme,
+    readStoredTheme: readStoredTheme
   };
 
   if (typeof module !== 'undefined') {
