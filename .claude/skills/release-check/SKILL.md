@@ -1,6 +1,6 @@
 ---
 name: release-check
-description: Run before opening a PR. Runs both test suites and checks the counts against the baseline (Java 53, Jest 55); fewer tests than the baseline is a FAIL even if all pass.
+description: Run before opening a PR. Runs both test suites and checks the counts against the baseline (Java 56, Jest 55); fewer tests than the baseline is a FAIL even if all pass.
 ---
 
 # Release check
@@ -30,7 +30,7 @@ The definition of done for ops-dashboard, as a check you run by name: `/release-
 
 ## Constraints
 
-- Baseline: **Java 53**, **Jest 55** (the counts after TODO-231 and TODO-232).
+- Baseline: **Java 56**, **Jest 55** (the counts after TODO-231, TODO-232 and TODO-233).
 - A suite is **FAIL** if any test fails or errors, if the build fails, **or** if its
   count is **below** the baseline, even if every test that ran passed. Fewer tests
   means something was deleted or skipped.
@@ -46,7 +46,7 @@ The definition of done for ops-dashboard, as a check you run by name: `/release-
 
 ```
 Release check
-  Java:  <n> run, <f> failures, <e> errors   (baseline 53)  PASS|FAIL
+  Java:  <n> run, <f> failures, <e> errors   (baseline 56)  PASS|FAIL
   Jest:  <n> passed, <t> total               (baseline 55)  PASS|FAIL
   Verdict: READY | NOT READY
   Notes: <one line per problem, or "none">
